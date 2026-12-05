@@ -1,1 +1,1 @@
-ERROR Aucun M3U8 capturé
+ERROR Aucun M3U8 capturé [HTTP 200] [titre: ] [texte: File was locked by administrator] [requêtes: 0]
