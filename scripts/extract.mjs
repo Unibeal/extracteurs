@@ -63,7 +63,9 @@ try {
   // Ferme les pop-ups / onglets publicitaires
   ctx.on('page', (p) => { if (p !== page) p.close().catch(() => {}); });
 
-  await page.goto(embed, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch((e) => console.log('goto:', e.message));
+  let navStatus = '?';
+  const navRes = await page.goto(embed, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch((e) => { console.log('goto:', e.message); navStatus = 'échec ' + e.message.slice(0, 40); return null; });
+  if (navRes) navStatus = String(navRes.status());
 
   const t0 = Date.now();
   let tries = 0;
@@ -100,7 +102,12 @@ try {
 
   if (good.size) finish([...good].sort((a, b) => score(b) - score(a)).join('\n'));
   else if (decoys.size) finish('ERROR Seul un flux leurre a été vu (' + [...decoys][0].slice(0, 90) + ') — hébergeur qui détecte le navigateur');
-  else finish('ERROR Aucun M3U8 capturé');
+  else {
+    let title = '', text = '';
+    try { title = await page.title(); } catch {}
+    try { text = (await page.evaluate(() => document.body?.innerText || '')).replace(/\s+/g, ' ').slice(0, 100); } catch {}
+    finish(`ERROR Aucun M3U8 capturé [HTTP ${navStatus}] [titre: ${title.slice(0, 50)}] [texte: ${text}] [requêtes: ${log.length}]`);
+  }
 } catch (e) {
   try { await page?.screenshot({ path: 'debug/page.png' }); } catch {}
   finish('ERROR ' + String(e.message || e).slice(0, 150).replace(/\s+/g, ' '));
