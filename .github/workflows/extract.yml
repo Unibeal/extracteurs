@@ -1,0 +1,86 @@
+name: extract
+
+# Déclenché par l'extracteur (workflow_dispatch) avec 2 inputs : url (page embed) et rid (identifiant de la demande).
+# Résultat écrit dans results/<rid>.txt : une ou plusieurs URLs M3U8 (une par ligne), ou "ERROR ..." en cas d'échec.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Page embed à ouvrir"
+        required: true
+        type: string
+      rid:
+        description: "Identifiant de la demande"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: extract-${{ inputs.rid }}
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Extraire le M3U8
+        env:
+          EMBED_URL: ${{ inputs.url }}
+          RID: ${{ inputs.rid }}
+        run: node scripts/extract.mjs
+        continue-on-error: true
+
+      - name: Garder les traces de debug
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-${{ inputs.rid }}
+          path: debug/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Publier le résultat
+        if: always()
+        env:
+          RID: ${{ inputs.rid }}
+        run: |
+          git config user.name  "extracteur-bot"
+          git config user.email "extracteur-bot@users.noreply.github.com"
+          git add "results/${RID}.txt"
+          git commit -m "result ${RID}"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((i * 2))
+          done
+          exit 1
+
+  cleanup:
+    # Supprime les résultats de plus de 2 jours pour garder le dépôt léger
+    needs: extract
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          find results -name '*.txt' -mtime +2 -delete
+          git config user.name  "extracteur-bot"
+          git config user.email "extracteur-bot@users.noreply.github.com"
+          git add -A results
+          git diff --cached --quiet && exit 0
+          git commit -m "cleanup old results"
+          git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" || true
