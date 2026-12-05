@@ -1,0 +1,10 @@
+{
+  "name": "extracteur",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Extraction de liens M3U8 par navigateur headless (GitHub Actions) pour See Cat",
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}
