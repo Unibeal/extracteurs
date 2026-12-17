@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       rid:
-        description: "Identifiant de la demande"
+        description: "Identifiant de la demande (r_xxxx)"
         required: true
         type: string
 
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   extract:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
 
@@ -31,7 +31,13 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Installer les dépendances
+      - name: Cache des navigateurs Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Dépendances
         run: |
           npm ci
           npx playwright install --with-deps chromium
@@ -43,7 +49,7 @@ jobs:
         run: node scripts/extract.mjs
         continue-on-error: true
 
-      - name: Garder les traces de debug
+      - name: Traces de debug
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -57,9 +63,11 @@ jobs:
         env:
           RID: ${{ inputs.rid }}
         run: |
+          mkdir -p results
+          [ -s "results/${RID}.json" ] || echo '{"error":"extract.mjs a planté sans résultat (voir l artifact debug)"}' > "results/${RID}.json"
           git config user.name  "extracteur-bot"
           git config user.email "extracteur-bot@users.noreply.github.com"
-          git add "results/${RID}.txt"
+          git add "results/${RID}.json"
           git commit -m "result ${RID}"
           for i in 1 2 3 4 5; do
             git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
@@ -74,7 +82,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          find results -name '*.txt' -mtime +2 -delete
+          mkdir -p results
+          find results -name '*.json' -mtime +1 -delete
+          find results -name '*.txt' -delete
           git config user.name  "extracteur-bot"
           git config user.email "extracteur-bot@users.noreply.github.com"
           git add -A results
