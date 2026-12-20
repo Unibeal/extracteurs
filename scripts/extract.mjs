@@ -63,14 +63,27 @@ try {
   // Ferme les pop-ups / onglets publicitaires
   ctx.on('page', (p) => { if (p !== page) p.close().catch(() => {}); });
 
-  let navStatus = '?';
-  const navRes = await page.goto(embed, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch((e) => { console.log('goto:', e.message); navStatus = 'échec ' + e.message.slice(0, 40); return null; });
-  if (navRes) navStatus = String(navRes.status());
+  // L'embed doit être AFFICHÉ dans une page (iframe), comme sur un vrai site : c'est dans ce contexte que le lecteur charge son flux.
+  // La page hôte est servie en local par Playwright sous l'adresse HOST_URL (le Referer de l'embed sera cette adresse).
+  const HOST = (process.env.HOST_URL || 'https://marxist-beige-tlqaymgn.edgeone.dev/').trim().replace(/\/?$/, '/');
+  const safe = embed.replace(/"/g, '%22').replace(/</g, '%3C');
+  await page.route(HOST, (r) => r.fulfill({
+    status: 200, contentType: 'text/html; charset=utf-8',
+    body: '<!doctype html><html><head><meta charset="utf-8"><title>player</title></head><body style="margin:0;background:#000">' +
+          '<iframe src="' + safe + '" allow="autoplay; fullscreen; encrypted-media" allowfullscreen style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe></body></html>',
+  }));
+  let navStatus = 'iframe';
+  await page.goto(HOST, { waitUntil: 'domcontentloaded', timeout: 45_000 }).catch((e) => { console.log('goto:', e.message); navStatus = 'échec ' + e.message.slice(0, 40); });
 
   const t0 = Date.now();
-  let tries = 0;
+  let tries = 0, direct = false;
   while (Date.now() - t0 < TOTAL_MS) {
     if (goodAt && Date.now() - goodAt > GRACE_MS) break;
+    if (!goodAt && !direct && Date.now() - t0 > 55_000) {
+      direct = true; navStatus = 'direct';
+      console.log('aucun flux via iframe → ouverture directe de l\'embed');
+      await page.goto(embed, { waitUntil: 'domcontentloaded', timeout: 30_000 }).catch((e) => console.log('goto direct:', e.message));
+    }
 
     if (!goodAt) {
       tries++;
