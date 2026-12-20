@@ -46,7 +46,8 @@ jobs:
         env:
           EMBED_URL: ${{ inputs.url }}
           RID: ${{ inputs.rid }}
-        run: node scripts/extract.mjs
+          HEADED: '1'
+        run: xvfb-run -a node scripts/extract.mjs
         continue-on-error: true
 
       - name: Traces de debug
