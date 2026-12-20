@@ -158,6 +158,19 @@ try {
   writeFileSync('debug/requests.txt', allReq.join('\n') + '\n');
   writeFileSync('debug/console.txt', cons.join('\n') + '\n');
 
+  // Résumé réseau dans le log du run (ce que dit Uqload, sans ouvrir l'artifact)
+  try {
+    const host = new URL(embed).hostname.split('.').slice(-2).join('.');
+    const mine = allReq.filter((l) => l.includes(host));
+    console.log(`--- requêtes vers ${host} (${mine.length}) ---`);
+    mine.slice(0, 80).forEach((l) => console.log(l.slice(0, 220)));
+    const errs = allReq.filter((l) => /^RES [45]\d\d /.test(l) && !l.includes(host));
+    console.log(`--- autres réponses en erreur (${errs.length}) ---`);
+    errs.slice(0, 15).forEach((l) => console.log(l.slice(0, 160)));
+    console.log('--- console de la page ---');
+    cons.slice(-15).forEach((l) => console.log(l));
+  } catch {}
+
   if (good.size) {
     const list = [...good].map((u) => u.replace(/#\.(m3u8|mp4)$/, '')).sort((a, b) => score(b) - score(a));
     const best = list[0];
