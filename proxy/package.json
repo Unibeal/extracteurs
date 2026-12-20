@@ -1,0 +1,9 @@
+{
+  "name": "sc-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Proxy HTML + extraction de lien pour See Cat",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=18" }
+}
