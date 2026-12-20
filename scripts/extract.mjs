@@ -52,6 +52,7 @@ const browser = await chromium.launch({
 });
 
 let ctx, page;
+let creating = false;   // vrai pendant qu'on crée NOTRE page (sinon le filtre anti-popups la fermerait)
 const DEAD = /cannot be played|102630|has been (deleted|removed)|file (was )?(deleted|removed|not found)|video not found/i;
 
 async function probe(url, referer) {
@@ -72,7 +73,8 @@ async function pageText(p) {
 // Une tentative : ouvre l'embed, clique sur lecture, cherche un flux. Renvoie l'état final de la page.
 async function attempt(referer) {
   if (page) await page.close().catch(() => {});
-  page = await ctx.newPage();
+  creating = true;
+  try { page = await ctx.newPage(); } finally { creating = false; }
   const cur = page;
   try {
     const cdp = await ctx.newCDPSession(cur);
@@ -142,7 +144,7 @@ try {
   });
   ctx.on('request', (r) => { if (allReq.length < 400) allReq.push(r.method() + ' ' + r.url()); note(r.url(), 'req'); });
   ctx.on('response', (r) => { note(r.url(), 'res'); const ct = r.headers()['content-type'] || ''; if (/mpegurl|video\/mp4/i.test(ct)) note(r.url() + (isHls(r.url()) || isMp4(r.url()) ? '' : '#.' + (/mpegurl/i.test(ct) ? 'm3u8' : 'mp4')), 'type'); });
-  ctx.on('page', (p) => { if (p !== page) p.close().catch(() => {}); });
+  ctx.on('page', (p) => { if (!creating && p !== page) p.close().catch(() => {}); });
 
   let last = { navStatus: '?', dead: false };
   for (let i = 0; i < REFERERS.length && !good.size; i++) {
