@@ -1,0 +1,1 @@
+ERROR Aucun M3U8 capturé [HTTP 200] [titre: ] [texte: This video file cannot be played. (Error Code: 102630)] [requêtes: 0]
